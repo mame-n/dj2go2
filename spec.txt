@@ -1,0 +1,41 @@
+- 受信したデータは間まで3パートになっているが、第一パートの名前をst0、第二をst1、第三をvにする。
+- BLEからのデータ、(st0,st1,v)によって処理を変える。(vは値を示す)
+ - 191,8,v # 横スライダー
+  - vが0から62までのときは、moveForward()
+  - vが63から127までの時は、moveBackward()
+　- 0未満、128以上の時は、stopMovement()
+- 176,9,v # 左縦スライダー
+ - ArmLeft(v)
+- 177,9,v # 右縦スライダー
+ - ArmRight(v)
+- 176,6,1 # 左JOG
+ - tankIDが偶数ならのturnRight(100)
+ - tankIDが奇数なら何もしない
+- 176,6,127 # 左JOG
+ - タンク0、2の左回転
+ - tankIDが偶数ならのturnLeft(100)
+ - tankIDが奇数なら何もしない
+- 177,6,1 # 右JOG
+  - tankIDが偶数なら何もしない
+ - tankIDが奇数ならのturnRight(100)
+- 177,7,127 # 右JOG
+  - tankIDが偶数なら何もしない
+ - tankIDが奇数ならのturnLeft(100)
+
+- さらに以下を追加する
+ - 以下の関数を追加する。
+function banzai () {
+    ArmLeft(150)
+    ArmRight(150)
+}
+ - 148,n,127 # 左数字キー
+  - tankIDがnならbanzai()
+ - 159,6,127 # BROWSE Push
+  - stopMovement()
+- 横スラーダーの仕様を変更
+ - 191,8,v # 横スライダー
+  - vが0から50までのときは、moveForward()
+  - vが77から127までの時は、moveBackward()
+  - vが50から77までの時は、stopMovement()
+　- 0未満、128以上の時は、stopMovement()
+- 予約されていない値がきた場合はstopMovement()
