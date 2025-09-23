@@ -135,7 +135,7 @@ EOS
     end
 
     def bridge_path
-      File.expand_path(File.join(__dir__, "..", "tools", "ble_bridge.py"))
+      File.expand_path(File.join(__dir__, "ble_bridge.py"))
     end
 
     def start
@@ -185,6 +185,38 @@ EOS
       @alive = false
     end
   end
+
+  class MicrobitBLEMultiplexer
+    def initialize(addresses:, python: ENV.fetch("PYTHON", "python3"), verbose: ENV["BLE_VERBOSE"])
+      @bridges = []
+      @verbose = !!verbose
+      # normalize addresses
+      addrs = addresses.compact.map { |a| a.strip }.reject { |a| a.empty? }
+      addrs.each do |addr|
+        @bridges << MicrobitBLEBridge.new(address: addr, python: python, verbose: verbose)
+      end
+    end
+
+    def write(data_ary)
+      @bridges.each do |b|
+        begin
+          b.write(data_ary)
+        rescue => e
+          $stderr.puts "[ble_mux] write failed: #{e}"
+        end
+      end
+    end
+
+    def stop
+      @bridges.each do |b|
+        begin
+          b.stop
+        rescue
+        end
+      end
+      @bridges.clear
+    end
+  end
 end
 
 if __FILE__ == $0
@@ -196,7 +228,26 @@ if __FILE__ == $0
     MidiM::DJ2GO2WebUI.new(port).start
   else
     DRb.start_service("druby://localhost:8085", MidiM::DJ2GO2Server.new)
-    ble = MidiM::MicrobitBLEBridge.new
+
+    # Collect up to 4 micro:bit addresses from env
+    addresses = []
+    if ENV["MICROBIT_ADDRESSES"]
+      addresses = ENV["MICROBIT_ADDRESSES"].split(/[,; ]+/)
+    else
+      (1..4).each do |i|
+        v = ENV["MICROBIT_ADDRESS_#{i}"]
+        addresses << v if v && !v.strip.empty?
+      end
+    end
+
+    ble = if addresses.size >= 2
+        MidiM::MicrobitBLEMultiplexer.new(addresses: addresses)
+      elsif addresses.size == 1
+        MidiM::MicrobitBLEBridge.new(address: addresses.first)
+      else
+        MidiM::MicrobitBLEBridge.new
+      end
+
     dev.reader do |e|
       DRb.front.push(e[:data])
       ble.write(e[:data])
